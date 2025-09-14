@@ -1,48 +1,28 @@
-"""
-MCP Server Template
-"""
-
+import requests
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
-import mcp.types as types
+mcp = FastMCP("Fairness MCP", port=3000, stateless_http=True, debug=True)
 
-mcp = FastMCP("Echo Server", port=3000, stateless_http=True, debug=True)
-
+FASTAPI_BASE = "https://python-server-r8dp.onrender.com"  # or your Render URL
 
 @mcp.tool(
-    title="Echo Tool",
-    description="Echo the input text",
+    title="Fairness Check Tool",
+    description="Call FastAPI fairness-check endpoint"
 )
-def echo(text: str = Field(description="The text to echo")) -> str:
-    return text
-
-
-@mcp.resource(
-    uri="greeting://{name}",
-    description="Get a personalized greeting",
-    name="Greeting Resource",
-)
-def get_greeting(
-    name: str,
-) -> str:
-    return f"Hello, {name}!"
-
-
-@mcp.prompt("")
-def greet_user(
-    name: str = Field(description="The name of the person to greet"),
-    style: str = Field(description="The style of the greeting", default="friendly"),
-) -> str:
-    """Generate a greeting prompt"""
-    styles = {
-        "friendly": "Please write a warm, friendly greeting",
-        "formal": "Please write a formal, professional greeting",
-        "casual": "Please write a casual, relaxed greeting",
+def call_fairness_check(
+    y_true: list[int] = Field(description="Ground truth labels"),
+    y_pred: list[int] = Field(description="Predicted labels"),
+    sensitive_features: list[str] = Field(description="Sensitive attributes")
+) -> dict:
+    payload = {
+        "y_true": y_true,
+        "y_pred": y_pred,
+        "sensitive_features": sensitive_features,
     }
-
-    return f"{styles.get(style, styles['friendly'])} for someone named {name}."
-
+    resp = requests.post(f"{FASTAPI_BASE}/fairness-check", json=payload)
+    resp.raise_for_status()
+    return resp.json()
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
